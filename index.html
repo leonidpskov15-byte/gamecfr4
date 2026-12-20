@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Бесконечная Гонка</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { background: #111; color: #fff; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+  canvas { background: #333; border: 2px solid #555; display: block; }
+  .screen { 
+    position: absolute; width: 800px; height: 600px; 
+    background: rgba(20,20,30,0.95); 
+    display: none; flex-direction: column; align-items: center; 
+    padding: 20px; 
+  }
+  .screen.active { display: flex; }
+  
+  .top-bar {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 15px;
+    background: rgba(0,0,0,0.4);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+  .top-info {
+    display: flex;
+    gap: 20px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  .top-info .coins { color: #ffcc00; }
+  .top-info .record { color: #ff6600; }
+  
+  .scroll-content {
+    flex: 1;
+    width: 100%;
+    overflow-y: auto;
+    padding: 10px;
+  }
+  .scroll-content::-webkit-scrollbar { width: 8px; }
+  .scroll-content::-webkit-scrollbar-track { background: #222; }
+  .scroll-content::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+  
+  h1 { color: #ffcc00; margin-bottom: 15px; text-shadow: 2px 2px 4px #000; text-align:center; }
+  h2 { color: #ffcc00; margin: 10px 0; }
+  button { 
+    background: #ffcc00; color: #222; border: none; 
+    padding: 10px 20px; margin: 3px; 
+    font-size: 15px; font-weight: bold; cursor: pointer; 
+    border-radius: 8px; transition: 0.2s; 
+  }
+  button:hover { background: #ffdd33; transform: scale(1.05); }
+  button:disabled { background: #555; color: #999; cursor: not-allowed; }
+  button.back-btn { background: #555; color: #fff; }
+  button.back-btn:hover { background: #777; }
+  
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+  .card { background: #2a2a3a; border: 2px solid #444; padding: 10px; border-radius: 8px; text-align: center; }
+  .card.selected { border-color: #ffcc00; box-shadow: 0 0 10px #ffcc00; }
+  .card.owned { border-color: #4caf50; }
+  .stats { font-size: 13px; color: #ccc; margin: 5px 0; }
+  .price { color: #ffcc00; font-weight: bold; }
+  
+  #hud { 
+    position: absolute; top: 10px; left: 10px; 
+    color: #fff; font-size: 18px; 
+    text-shadow: 2px 2px 4px #000; pointer-events: none; 
+  }
+  #distanceHud {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    color: #fff; font-size: 28px; font-weight: bold;
+    text-shadow: 3px 3px 6px #000; pointer-events: none;
+    background: rgba(0,0,0,0.5); padding: 8px 20px; border-radius: 10px;
+    border: 2px solid #ffcc00;
+  }
+  #coinsHud { 
+    position: absolute; top: 10px; right: 10px; 
+    color: #ffcc00; font-size: 20px; font-weight: bold; 
+    text-shadow: 2px 2px 4px #000; pointer-events: none; 
+  }
+  #recordHud {
+    position: absolute; top: 55px; left: 50%; transform: translateX(-50%);
+    color: #ff6600; font-size: 14px; font-weight: bold;
+    text-shadow: 2px 2px 4px #000; pointer-events: none;
+  }
+  
+  .menu-btn { width: 250px; margin: 8px; }
+  
+  .new-record {
+    color: #ffcc00; font-size: 32px; font-weight: bold;
+    text-shadow: 0 0 20px #ffcc00;
+    animation: pulse 1s infinite;
+    margin: 10px 0;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="800" height="600"></canvas>
+<div id="hud"></div>
+<div id="distanceHud"></div>
+<div id="recordHud"></div>
+<div id="coinsHud"></div>
+
+<div id="mainMenu" class="screen active">
+  <div class="top-bar">
+    <div></div>
+    <div class="top-info">
+      <span class="coins">💰 <span id="menuCoins">0</span></span>
+      <span class="record">🏆 <span id="menuRecord">0</span>м</span>
+    </div>
+  </div>
+  <h1>🚗 БЕСКОНЕЧНАЯ ГОНКА</h1>
+  <div class="scroll-content" style="display:flex; flex-direction:column; align-items:center;">
+    <button class="menu-btn" onclick="startGame()">▶ ИГРАТЬ</button>
+    <button class="menu-btn" onclick="showScreen('carMenu')">🚙 МАШИНЫ</button>
+    <button class="menu-btn" onclick="showScreen('turretMenu')">🔫 ТУРЕЛИ</button>
+    <button class="menu-btn" onclick="showScreen('mapMenu')">🗺 КАРТЫ</button>
+  </div>
+</div>
+
+<div id="carMenu" class="screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('mainMenu')">← НАЗАД</button>
+    <div class="top-info">
+      <span class="coins">💰 <span id="carCoins">0</span></span>
+      <span class="record">🏆 <span id="carRecord">0</span>м</span>
+    </div>
+  </div>
+  <h1>🚙 ВЫБОР МАШИНЫ</h1>
+  <div class="scroll-content">
+    <div id="carGrid" class="grid"></div>
+  </div>
+</div>
+
+<div id="turretMenu" class="screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('mainMenu')">← НАЗАД</button>
+    <div class="top-info">
+      <span class="coins">💰 <span id="turretCoins">0</span></span>
+      <span class="record">🏆 <span id="turretRecord">0</span>м</span>
+    </div>
+  </div>
+  <h1>🔫 ВЫБОР ТУРЕЛИ</h1>
+  <div class="scroll-content">
+    <div id="turretGrid" class="grid"></div>
+  </div>
+</div>
+
+<div id="mapMenu" class="screen">
+  <div class="top-bar">
+    <button class="back-btn" onclick="showScreen('mainMenu')">← НАЗАД</button>
+    <div class="top-info">
+      <span class="coins">💰 <span id="mapCoins">0</span></span>
+      <span class="record">🏆 <span id="mapRecord">0</span>м</span>
+    </div>
+  </div>
+  <h1>🗺 ВЫБОР КАРТЫ</h1>
+  <div class="scroll-content">
+    <div id="mapGrid" class="grid"></div>
+  </div>
+</div>
+
+<div id="gameOver" class="screen">
+  <div class="top-bar">
+    <div></div>
+    <div class="top-info">
+      <span class="coins">💰 <span id="goCoins">0</span></span>
+      <span class="record">🏆 <span id="goRecord">0</span>м</span>
+    </div>
+  </div>
+  <h1 style="color:#ff3333; font-size:60px;">💥 РАЗБИЛСЯ 💥</h1>
+  <div id="newRecordMsg"></div>
+  <div id="finalStats" style="font-size:20px; margin:15px; text-align:center; line-height:1.8;"></div>
+  <div class="scroll-content" style="display:flex; flex-direction:column; align-items:center;">
+    <button class="menu-btn" onclick="startGame()">🔄 ЗАНОВО</button>
+    <button class="menu-btn" onclick="showScreen('mainMenu')">🏠 МЕНЮ</button>
+  </div>
+</div>
+
+<script>
+const CARS = [
+  { name: "Стартер",      speed: 3,   hp: 2, mult: 1.0, price: 0,     color: "#888" },
+  { name: "Седан",        speed: 3.3, hp: 2, mult: 1.05, price: 100,   color: "#6699cc" },
+  { name: "Хэтчбек",      speed: 3.5, hp: 2, mult: 1.1, price: 250,   color: "#cc6666" },
+  { name: "Универсал",    speed: 3.7, hp: 3, mult: 1.15, price: 450,   color: "#66cc66" },
+  { name: "Купе",         speed: 4,   hp: 3, mult: 1.2, price: 750,   color: "#cc66cc" },
+  { name: "Кабриолет",    speed: 4.2, hp: 3, mult: 1.25, price: 1100,  color: "#ffaa55" },
+  { name: "Внедорожник",  speed: 4.4, hp: 4, mult: 1.3, price: 1600,  color: "#557733" },
+  { name: "Пикап",        speed: 4.6, hp: 5, mult: 1.35, price: 2200,  color: "#885533" },
+  { name: "Спорткар",     speed: 5,   hp: 3, mult: 1.5, price: 3000,  color: "#ff3333" },
+  { name: "Маслкар",      speed: 5.3, hp: 4, mult: 1.6, price: 4000,  color: "#ff6600" },
+  { name: "Суперкар",     speed: 5.7, hp: 4, mult: 1.75, price: 5500,  color: "#ffcc00" },
+  { name: "Гиперкар",     speed: 6,   hp: 5, mult: 1.9, price: 7500,  color: "#ff0066" },
+  { name: "Ракета",       speed: 6.5, hp: 4, mult: 2.1, price: 10000, color: "#cc00ff" },
+  { name: "Фантом",       speed: 7,   hp: 5, mult: 2.3, price: 13500, color: "#00ccff" },
+  { name: "Молния",       speed: 7.5, hp: 5, mult: 2.5, price: 18000, color: "#ffff00" },
+  { name: "Титан",        speed: 7.8, hp: 7, mult: 2.7, price: 24000, color: "#aaaaaa" },
+  { name: "Демон",        speed: 8.2, hp: 6, mult: 3.0, price: 32000, color: "#aa0000" },
+  { name: "Феникс",       speed: 8.7, hp: 7, mult: 3.3, price: 42000, color: "#ff8800" },
+  { name: "Квантум",      speed: 9.2, hp: 8, mult: 3.7, price: 56000, color: "#00ffaa" },
+  { name: "ОМЕГА",        speed: 10,  hp: 10, mult: 4.5, price: 80000, color: "#ffffff" }
+];
+
+const TURRETS = [
+  { name: "Пистолет",     damage: 1, fireRate: 60, price: 0,     color: "#888" },
+  { name: "Автомат",      damage: 1, fireRate: 30, price: 300,   color: "#6699cc" },
+  { name: "Дробовик",     damage: 2, fireRate: 50, price: 800,   color: "#cc6666" },
+  { name: "Снайперка",    damage: 3, fireRate: 70, price: 1800,  color: "#66cc66" },
+  { name: "Лазер",        damage: 2, fireRate: 15, price: 3500,  color: "#ff3333" },
+  { name: "Плазма",       damage: 4, fireRate: 40, price: 6000,  color: "#cc00ff" },
+  { name: "Рельсотрон",   damage: 6, fireRate: 60, price: 10000, color: "#00ccff" },
+  { name: "АННИГИЛЯТОР",  damage: 10, fireRate: 25, price: 20000, color: "#ffff00" }
+];
+
+const MAPS = [
+  { name: "Город",        price: 0,     road: "#444", grass: "#2d5a2d", line: "#fff", accent: "#ffcc00" },
+  { name: "Пустыня",      price: 1500,  road: "#c9a66b", grass: "#d4b87a", line: "#fff", accent: "#ff6600" },
+  { name: "Побережье",    price: 3000,  road: "#555", grass: "#e8d59a", line: "#fff", accent: "#00aaff" },
+  { name: "Лес",          price: 5000,  road: "#3a3a3a", grass: "#1a4a1a", line: "#fff", accent: "#88cc44" },
+  { name: "Снег",         price: 8000,  road: "#ddd", grass: "#f0f8ff", line: "#333", accent: "#66ccff" },
+  { name: "Ночной город", price: 15000, road: "#222", grass: "#0a0a1a", line: "#ffcc00", accent: "#ff00ff" }
+];
+
+// ==================== СОХРАНЕНИЕ С ПРОВЕРКОЙ ====================
+let savedData = localStorage.getItem('raceSave');
+let save = savedData ? JSON.parse(savedData) : null;
+
+if (!save) {
+  save = {
+    coins: 50,
+    record: 0,
+    ownedCars: [0],
+    ownedTurrets: [0],
+    ownedMaps: [0],
+    selectedCar: 0,
+    selectedTurret: 0,
+    selectedMap: 0
+  };
+} else {
+  // Проверяем и добавляем недостающие поля
+  if (save.record === undefined || save.record === null) save.record = 0;
+  if (save.coins === undefined || save.coins === null) save.coins = 50;
+  if (!save.ownedCars) save.ownedCars = [0];
+  if (!save.ownedTurrets) save.ownedTurrets = [0];
+  if (!save.ownedMaps) save.ownedMaps = [0];
+  if (save.selectedCar === undefined) save.selectedCar = 0;
+  if (save.selectedTurret === undefined) save.selectedTurret = 0;
+  if (save.selectedMap === undefined) save.selectedMap = 0;
+}
+
+function saveGame() { localStorage.setItem('raceSave', JSON.stringify(save)); }
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'mainMenu') updateMainMenu();
+  if (id === 'carMenu') renderCarMenu();
+  if (id === 'turretMenu') renderTurretMenu();
+  if (id === 'mapMenu') renderMapMenu();
+}
+
+function updateMainMenu() {
+  document.getElementById('menuCoins').textContent = save.coins;
+  document.getElementById('menuRecord').textContent = Math.floor(save.record || 0);
+}
+
+function renderCarMenu() {
+  document.getElementById('carCoins').textContent = save.coins;
+  document.getElementById('carRecord').textContent = Math.floor(save.record || 0);
+  const grid = document.getElementById('carGrid');
+  grid.innerHTML = '';
+  CARS.forEach((car, i) => {
+    const owned = save.ownedCars.includes(i);
+    const selected = save.selectedCar === i;
+    const div = document.createElement('div');
+    div.className = 'card' + (selected ? ' selected' : '') + (owned ? ' owned' : '');
+    div.innerHTML = `
+      <div style="background:${car.color}; height:40px; border-radius:6px; margin-bottom:8px;"></div>
+      <b>${car.name}</b>
+      <div class="stats">⚡ ${car.speed} | ❤️ ${car.hp} | 💰 x${car.mult}</div>
+      ${owned 
+        ? (selected ? '<div style="color:#4caf50">✓ ВЫБРАНА</div>' : `<button onclick="selectCar(${i})">ВЫБРАТЬ</button>`)
+        : `<div class="price">💰 ${car.price}</div><button ${save.coins < car.price ? 'disabled' : ''} onclick="buyCar(${i})">КУПИТЬ</button>`
+      }
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function renderTurretMenu() {
+  document.getElementById('turretCoins').textContent = save.coins;
+  document.getElementById('turretRecord').textContent = Math.floor(save.record || 0);
+  const grid = document.getElementById('turretGrid');
+  grid.innerHTML = '';
+  TURRETS.forEach((t, i) => {
+    const owned = save.ownedTurrets.includes(i);
+    const selected = save.selectedTurret === i;
+    const div = document.createElement('div');
+    div.className = 'card' + (selected ? ' selected' : '') + (owned ? ' owned' : '');
+    div.innerHTML = `
+      <div style="background:${t.color}; height:40px; border-radius:50%; width:40px; margin:0 auto 8px;"></div>
+      <b>${t.name}</b>
+      <div class="stats">💥 ${t.damage} | ⏱ ${t.fireRate}кадр</div>
+      ${owned 
+        ? (selected ? '<div style="color:#4caf50">✓ ВЫБРАНА</div>' : `<button onclick="selectTurret(${i})">ВЫБРАТЬ</button>`)
+        : `<div class="price">💰 ${t.price}</div><button ${save.coins < t.price ? 'disabled' : ''} onclick="buyTurret(${i})">КУПИТЬ</button>`
+      }
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function renderMapMenu() {
+  document.getElementById('mapCoins').textContent = save.coins;
+  document.getElementById('mapRecord').textContent = Math.floor(save.record || 0);
+  const grid = document.getElementById('mapGrid');
+  grid.innerHTML = '';
+  MAPS.forEach((m, i) => {
+    const owned = save.ownedMaps.includes(i);
+    const selected = save.selectedMap === i;
+    const div = document.createElement('div');
+    div.className = 'card' + (selected ? ' selected' : '') + (owned ? ' owned' : '');
+    div.innerHTML = `
+      <div style="background:linear-gradient(${m.grass}, ${m.road}); height:50px; border-radius:6px; margin-bottom:8px; border:2px solid ${m.accent};"></div>
+      <b>${m.name}</b>
+      ${owned 
+        ? (selected ? '<div style="color:#4caf50">✓ ВЫБРАНА</div>' : `<button onclick="selectMap(${i})">ВЫБРАТЬ</button>`)
+        : `<div class="price">💰 ${m.price}</div><button ${save.coins < m.price ? 'disabled' : ''} onclick="buyMap(${i})">КУПИТЬ</button>`
+      }
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function buyCar(i) {
+  if (save.coins >= CARS[i].price) {
+    save.coins -= CARS[i].price;
+    save.ownedCars.push(i);
+    save.selectedCar = i;
+    saveGame(); renderCarMenu();
+  }
+}
+function selectCar(i) { save.selectedCar = i; saveGame(); renderCarMenu(); }
+
+function buyTurret(i) {
+  if (save.coins >= TURRETS[i].price) {
+    save.coins -= TURRETS[i].price;
+    save.ownedTurrets.push(i);
+    save.selectedTurret = i;
+    saveGame(); renderTurretMenu();
+  }
+}
+function selectTurret(i) { save.selectedTurret = i; saveGame(); renderTurretMenu(); }
+
+function buyMap(i) {
+  if (save.coins >= MAPS[i].price) {
+    save.coins -= MAPS[i].price;
+    save.ownedMaps.push(i);
+    save.selectedMap = i;
+    saveGame(); renderMapMenu();
+  }
+}
+function selectMap(i) { save.selectedMap = i; saveGame(); renderMapMenu(); }
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const hud = document.getElementById('hud');
+const distanceHud = document.getElementById('distanceHud');
+const recordHud = document.getElementById('recordHud');
+const coinsHud = document.getElementById('coinsHud');
+
+let game = null;
+let keys = {};
+window.addEventListener('keydown', e => keys[e.key] = true);
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+function startGame() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  canvas.style.display = 'block';
+  hud.style.display = 'block';
+  distanceHud.style.display = 'block';
+  recordHud.style.display = 'block';
+  coinsHud.style.display = 'block';
+  
+  const car = CARS[save.selectedCar];
+  const turret = TURRETS[save.selectedTurret];
+  const map = MAPS[save.selectedMap];
+  
+  game = {
+    car: { x: 400, y: 480, w: 40, h: 70, hp: car.hp, maxHp: car.hp, speed: car.speed, mult: car.mult, color: car.color },
+    turret: { ...turret, cooldown: 0 },
+    map: map,
+    roadOffset: 0,
+    distance: 0,
+    coins: 0,
+    obstacles: [],
+    coinItems: [],
+    bullets: [],
+    particles: [],
+    spawnTimer: 0,
+    coinTimer: 0,
+    running: true,
+    time: 0
+  };
+  
+  requestAnimationFrame(gameLoop);
+}
+
+function gameLoop() {
+  if (!game || !game.running) return;
+  update();
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+function update() {
+  game.time++;
+  const car = game.car;
+  
+  const moveSpeed = 5;
+  if (keys['ArrowLeft'] || keys['a'] || keys['A'] || keys['ф'] || keys['Ф']) car.x -= moveSpeed;
+  if (keys['ArrowRight'] || keys['d'] || keys['D'] || keys['в'] || keys['В']) car.x += moveSpeed;
+  
+  const roadLeft = 200, roadRight = 600;
+  car.x = Math.max(roadLeft + car.w/2, Math.min(roadRight - car.w/2, car.x));
+  
+  game.roadOffset = (game.roadOffset + car.speed) % 40;
+  game.distance += car.speed * 0.1;
+  
+  game.spawnTimer--;
+  if (game.spawnTimer <= 0) {
+    const lanes = [260, 400, 540];
+    const lane = lanes[Math.floor(Math.random() * 3)];
+    const types = ['rock', 'cone', 'barrier'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const hp = type === 'barrier' ? 3 : (type === 'rock' ? 2 : 1);
+    game.obstacles.push({ x: lane, y: -50, w: 40, h: 40, type, hp, maxHp: hp });
+    game.spawnTimer = Math.max(30, 80 - Math.floor(game.distance / 50));
+  }
+  
+  game.coinTimer--;
+  if (game.coinTimer <= 0) {
+    const lanes = [260, 400, 540];
+    const lane = lanes[Math.floor(Math.random() * 3)];
+    game.coinItems.push({ x: lane, y: -30, r: 12 });
+    game.coinTimer = 60 + Math.floor(Math.random() * 60);
+  }
+  
+  game.obstacles.forEach(o => o.y += car.speed);
+  game.obstacles = game.obstacles.filter(o => o.y < 650);
+  
+  game.coinItems.forEach(c => c.y += car.speed);
+  game.coinItems = game.coinItems.filter(c => c.y < 650);
+  
+  game.turret.cooldown--;
+  if (game.turret.cooldown <= 0 && game.obstacles.length > 0) {
+    let target = null, minDist = Infinity;
+    game.obstacles.forEach(o => {
+      const d = Math.hypot(o.x - car.x, o.y - car.y);
+      if (d < minDist && o.y < car.y) { minDist = d; target = o; }
+    });
+    if (target) {
+      const angle = Math.atan2(target.y - car.y, target.x - car.x);
+      game.bullets.push({
+        x: car.x, y: car.y - 30,
+        vx: Math.cos(angle) * 12,
+        vy: Math.sin(angle) * 12,
+        damage: game.turret.damage,
+        color: game.turret.color,
+        life: 60
+      });
+      game.turret.cooldown = game.turret.fireRate;
+    }
+  }
+  
+  game.bullets.forEach(b => { b.x += b.vx; b.y += b.vy; b.life--; });
+  game.bullets = game.bullets.filter(b => b.life > 0 && b.y > -50 && b.y < 650);
+  
+  game.bullets.forEach(b => {
+    game.obstacles.forEach(o => {
+      if (Math.abs(b.x - o.x) < o.w/2 && Math.abs(b.y - o.y) < o.h/2) {
+        o.hp -= b.damage;
+        b.life = 0;
+        for (let i = 0; i < 5; i++) {
+          game.particles.push({
+            x: b.x, y: b.y,
+            vx: (Math.random() - 0.5) * 4,
+            vy: (Math.random() - 0.5) * 4,
+            life: 20, color: b.color
+          });
+        }
+      }
+    });
+  });
+  game.obstacles = game.obstacles.filter(o => o.hp > 0);
+  
+  game.obstacles.forEach(o => {
+    if (Math.abs(car.x - o.x) < (car.w + o.w)/2 - 5 && Math.abs(car.y - o.y) < (car.h + o.h)/2 - 5) {
+      car.hp--;
+      o.hp = 0;
+      for (let i = 0; i < 15; i++) {
+        game.particles.push({
+          x: car.x, y: car.y,
+          vx: (Math.random() - 0.5) * 8,
+          vy: (Math.random() - 0.5) * 8,
+          life: 30, color: '#ff6600'
+        });
+      }
+      if (car.hp <= 0) {
+        gameOver();
+        return;
+      }
+    }
+  });
+  game.obstacles = game.obstacles.filter(o => o.hp > 0);
+  
+  game.coinItems.forEach(c => {
+    if (Math.abs(car.x - c.x) < car.w/2 + c.r && Math.abs(car.y - c.y) < car.h/2 + c.r) {
+      game.coins += 5;
+      c.y = 9999;
+      for (let i = 0; i < 8; i++) {
+        game.particles.push({
+          x: c.x, y: c.y,
+          vx: (Math.random() - 0.5) * 3,
+          vy: (Math.random() - 0.5) * 3,
+          life: 20, color: '#ffcc00'
+        });
+      }
+    }
+  });
+  game.coinItems = game.coinItems.filter(c => c.y < 650);
+  
+  game.particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life--; });
+  game.particles = game.particles.filter(p => p.life > 0);
+  
+  hud.innerHTML = `❤️ ${car.hp}/${car.maxHp}`;
+  distanceHud.innerHTML = `📏 ${Math.floor(game.distance)} м`;
+  recordHud.innerHTML = `🏆 Рекорд: ${Math.floor(save.record || 0)} м`;
+  coinsHud.textContent = `💰 ${save.coins + Math.floor(game.coins)}`;
+}
+
+function render() {
+  const map = game.map;
+  const car = game.car;
+  
+  ctx.fillStyle = map.grass;
+  ctx.fillRect(0, 0, 800, 600);
+  
+  ctx.fillStyle = map.road;
+  ctx.fillRect(200, 0, 400, 600);
+  
+  ctx.fillStyle = map.line;
+  for (let y = -40 + game.roadOffset; y < 600; y += 40) {
+    ctx.fillRect(330, y, 6, 20);
+    ctx.fillRect(470, y, 6, 20);
+  }
+  
+  ctx.fillStyle = map.accent;
+  ctx.fillRect(198, 0, 4, 600);
+  ctx.fillRect(598, 0, 4, 600);
+  
+  game.obstacles.forEach(o => {
+    if (o.type === 'rock') {
+      ctx.fillStyle = '#666';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#444';
+      ctx.beginPath();
+      ctx.arc(o.x - 5, o.y - 5, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (o.type === 'cone') {
+      ctx.fillStyle = '#ff6600';
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y - 18);
+      ctx.lineTo(o.x - 12, o.y + 12);
+      ctx.lineTo(o.x + 12, o.y + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(o.x - 10, o.y, 20, 4);
+    } else {
+      ctx.fillStyle = '#cc0000';
+      ctx.fillRect(o.x - 22, o.y - 8, 44, 16);
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 3; i++) ctx.fillRect(o.x - 20 + i * 15, o.y - 8, 5, 16);
+    }
+    if (o.hp < o.maxHp) {
+      ctx.fillStyle = '#333';
+      ctx.fillRect(o.x - 15, o.y - 25, 30, 4);
+      ctx.fillStyle = '#4caf50';
+      ctx.fillRect(o.x - 15, o.y - 25, 30 * (o.hp / o.maxHp), 4);
+    }
+  });
+  
+  game.coinItems.forEach(c => {
+    ctx.fillStyle = '#ffcc00';
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cc9900';
+    ctx.font = 'bold 14px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('$', c.x, c.y + 5);
+  });
+  
+  game.bullets.forEach(b => {
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  
+  game.particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.life / 30;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  });
+  ctx.globalAlpha = 1;
+  
+  ctx.fillStyle = car.color;
+  ctx.fillRect(car.x - car.w/2, car.y - car.h/2, car.w, car.h);
+  ctx.fillStyle = '#222';
+  ctx.fillRect(car.x - car.w/2 + 5, car.y - car.h/2 + 8, car.w - 10, 15);
+  ctx.fillRect(car.x - car.w/2 + 5, car.y + 5, car.w - 10, 15);
+  ctx.fillStyle = '#111';
+  ctx.fillRect(car.x - car.w/2 - 3, car.y - car.h/2 + 10, 5, 15);
+  ctx.fillRect(car.x + car.w/2 - 2, car.y - car.h/2 + 10, 5, 15);
+  ctx.fillRect(car.x - car.w/2 - 3, car.y + car.h/2 - 25, 5, 15);
+  ctx.fillRect(car.x + car.w/2 - 2, car.y + car.h/2 - 25, 5, 15);
+  ctx.fillStyle = game.turret.color;
+  ctx.beginPath();
+  ctx.arc(car.x, car.y - 5, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(car.x - 2, car.y - 25, 4, 20);
+  
+  ctx.fillStyle = '#333';
+  ctx.fillRect(car.x - 25, car.y - car.h/2 - 10, 50, 5);
+  ctx.fillStyle = car.hp > car.maxHp/2 ? '#4caf50' : (car.hp > 1 ? '#ffcc00' : '#ff3333');
+  ctx.fillRect(car.x - 25, car.y - car.h/2 - 10, 50 * (car.hp / car.maxHp), 5);
+}
+
+function gameOver() {
+  game.running = false;
+  const finalDistance = Math.floor(game.distance);
+  const currentRecord = save.record || 0;
+  const newRecord = finalDistance > currentRecord;
+  
+  if (newRecord) {
+    save.record = finalDistance;
+  }
+  
+  const earned = Math.floor(game.distance * game.car.mult + game.coins);
+  save.coins += earned;
+  saveGame();
+  
+  const recordMsg = document.getElementById('newRecordMsg');
+  if (newRecord) {
+    recordMsg.innerHTML = '<div class="new-record">🏆 НОВЫЙ РЕКОРД! 🏆</div>';
+  } else {
+    recordMsg.innerHTML = `<div style="color:#ff6600; font-size:18px;">🏆 Рекорд: ${Math.floor(save.record)} м</div>`;
+  }
+  
+  document.getElementById('finalStats').innerHTML = `
+    📏 Пройдено: <b>${finalDistance}м</b><br>
+    💰 Собрано монет: <b>${Math.floor(game.coins)}</b><br>
+    🏆 Заработано: <b style="color:#ffcc00">${earned}</b><br>
+    💼 Всего: <b style="color:#ffcc00">${save.coins}</b>
+  `;
+  
+  document.getElementById('goCoins').textContent = save.coins;
+  document.getElementById('goRecord').textContent = Math.floor(save.record || 0);
+  
+  canvas.style.display = 'none';
+  hud.style.display = 'none';
+  distanceHud.style.display = 'none';
+  recordHud.style.display = 'none';
+  coinsHud.style.display = 'none';
+  showScreen('gameOver');
+}
+
+updateMainMenu();
+</script>
+</body>
+</html>
